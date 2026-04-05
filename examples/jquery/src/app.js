@@ -6,6 +6,41 @@ jQuery(function ($) {
         return a === b ? options.fn(this) : options.inverse(this);
     });
 
+    var i18n = {
+        en: {
+            title: 'todos',
+            placeholder: 'What needs to be done?',
+            markAllComplete: 'Mark all as complete',
+            itemLeft: 'item left',
+            filterAll: 'All',
+            filterActive: 'Active',
+            filterCompleted: 'Completed',
+            clearCompleted: 'Clear completed',
+            doubleClickEdit: 'Double-click to edit a todo'
+        },
+        zh: {
+            title: '待办事项',
+            placeholder: '需要做什么？',
+            markAllComplete: '标记全部完成',
+            itemLeft: '还剩 1 项',
+            itemLeftPlural: '还剩多项',
+            filterAll: '全部',
+            filterActive: '进行中',
+            filterCompleted: '已完成',
+            clearCompleted: '清除已完成',
+            doubleClickEdit: '双击编辑待办事项'
+        }
+    };
+
+    function getLang() {
+        return localStorage.getItem('todomvc-lang') || 'en';
+    }
+
+    function t(key) {
+        var lang = getLang();
+        return i18n[lang][key] || i18n.en[key] || key;
+    }
+
     var util = {
         uuid: function () {
             /*jshint bitwise:false */
@@ -39,6 +74,10 @@ jQuery(function ($) {
             this.footerTemplate = Handlebars.compile($('#footer-template').html());
             this.bindEvents();
 
+            // Initialize language
+            var savedLang = getLang();
+            $('#lang-switch').val(savedLang);
+
             new Router({
                 '/:filter': function (filter) {
                     this.filter = filter;
@@ -54,6 +93,7 @@ jQuery(function ($) {
             $('#new-todo').on('keyup', this.create.bind(this));
             $('#toggle-all').on('change', this.toggleAll.bind(this));
             $('#footer').on('click', '.clear-completed', this.destroyCompleted.bind(this));
+            $('#lang-switch').on('change', this.changeLang.bind(this));
             $('#todo-list')
                 .on('change', '.toggle', this.toggle.bind(this))
                 .on('dblclick', 'label', this.edit.bind(this))
@@ -61,26 +101,56 @@ jQuery(function ($) {
                 .on('focusout', '.edit', this.update.bind(this))
                 .on('click', '.destroy', this.destroy.bind(this));
         },
+        changeLang: function (e) {
+            var lang = $(e.target).val();
+            localStorage.setItem('todomvc-lang', lang);
+            this.render();
+        },
         render: function () {
             var todos = this.getFilteredTodos();
             $('#todo-list').html(this.todoTemplate(todos));
             $('#main').toggle(todos.length > 0);
             $('#toggle-all').prop('checked', this.getActiveTodos().length === 0);
             this.renderFooter();
+            this.renderI18n();
             $('#new-todo').focus();
             util.store('todos-jquery', this.todos);
+        },
+        renderI18n: function () {
+            var lang = getLang();
+            var tr = i18n[lang];
+
+            // Update header
+            $('#header h1').text(tr.title);
+            $('#new-todo').attr('placeholder', tr.placeholder);
+            $('#toggle-all-label').text(tr.markAllComplete);
+            $('label[for="toggle-all"]').text(tr.markAllComplete);
+
+            // Update footer info
+            $('#info p:first').text(tr.doubleClickEdit);
         },
         renderFooter: function () {
             var todoCount = this.todos.length;
             var activeTodoCount = this.getActiveTodos().length;
+            var lang = getLang();
+            var tr = i18n[lang];
+            var itemLeftText = activeTodoCount === 1 ? tr.itemLeft : (tr.itemLeftPlural || tr.itemLeft);
+
             var template = this.footerTemplate({
                 activeTodoCount: activeTodoCount,
-                activeTodoWord: util.pluralize(activeTodoCount, 'item'),
+                activeTodoWord: itemLeftText,
                 completedTodos: todoCount - activeTodoCount,
                 filter: this.filter
             });
 
             $('#footer').toggle(todoCount > 0).html(template);
+
+            // Update filter labels after template render
+            var $filters = $('#filters a');
+            $filters.filter('[href*="all"]').text(tr.filterAll);
+            $filters.filter('[href*="active"]').text(tr.filterActive);
+            $filters.filter('[href*="completed"]').text(tr.filterCompleted);
+            $('.clear-completed').text(tr.clearCompleted);
         },
         toggleAll: function (e) {
             var isChecked = $(e.target).prop('checked');
